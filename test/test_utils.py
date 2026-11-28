@@ -3,6 +3,7 @@
 
 import multiprocessing
 import os
+import subprocess
 import sys
 import time
 from threading import Thread
@@ -213,6 +214,29 @@ def test_find_parents_cross_mount(tmpdir, monkeypatch) -> None:
         result = _utils.find_parents(tmpdir.strpath, path.strpath, ["test.cfg"])
 
     assert result == []
+
+
+def test_path_to_dot_name_in_package_cwd(tmp_path) -> None:
+    (tmp_path / "__init__.py").touch()
+    script = """
+from types import SimpleNamespace
+
+from pylsp.workspace import Document
+
+workspace = SimpleNamespace(_config=None)
+assert Document('', workspace).dot_path == ''
+assert Document('untitled:Untitled-1', workspace).dot_path == 'Untitled-1'
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, timeout=10, check=True)
+
+
+def test_path_to_dot_name_nested_package(tmp_path) -> None:
+    parent = tmp_path / "pkg"
+    nested = parent / "nested"
+    nested.mkdir(parents=True)
+    (parent / "__init__.py").touch()
+    (nested / "__init__.py").touch()
+    assert _utils.path_to_dot_name(str(nested / "module.py")) == "pkg.nested.module"
 
 
 def test_merge_dicts() -> None:
