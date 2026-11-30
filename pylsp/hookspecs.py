@@ -121,6 +121,11 @@ def pylsp_references(
 
 
 @hookspec(firstresult=True)
+def pylsp_prepare_rename(config, workspace, document, position) -> None:
+    pass
+
+
+@hookspec(firstresult=True)
 def pylsp_rename(config, workspace, document, position, new_name) -> None:
     pass
 
