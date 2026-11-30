@@ -275,6 +275,24 @@ class PythonLSPServer(MethodDispatcher):
             config=self.config, workspace=workspace, document=doc, **kwargs
         )
 
+    def _can_prepare_rename(self):
+        rename_capabilities = self.config.capabilities.get("textDocument", {}).get(
+            "rename", {}
+        )
+        if not rename_capabilities.get("prepareSupport"):
+            return False
+
+        # Clients choose their rename workflow at initialization, but users can
+        # switch rename providers later with workspace/didChangeConfiguration.
+        hooks = self.config.plugin_manager.hook
+        renamers = hooks.pylsp_rename.get_hookimpls()
+        preparers = {
+            impl.plugin_name for impl in hooks.pylsp_prepare_rename.get_hookimpls()
+        }
+        return all(impl.plugin_name in preparers for impl in renamers) and any(
+            impl.plugin not in self.config.disabled_plugins for impl in renamers
+        )
+
     def capabilities(self):
         server_capabilities = {
             "codeActionProvider": True,
@@ -296,7 +314,9 @@ class PythonLSPServer(MethodDispatcher):
             },
             "hoverProvider": True,
             "referencesProvider": True,
-            "renameProvider": True,
+            "renameProvider": {"prepareProvider": True}
+            if self._can_prepare_rename()
+            else True,
             "foldingRangeProvider": True,
             "signatureHelpProvider": {"triggerCharacters": ["(", ",", "="]},
             "textDocumentSync": {
@@ -551,6 +571,9 @@ class PythonLSPServer(MethodDispatcher):
             )
         )
 
+    def prepare_rename(self, doc_uri, position):
+        return self._hook("pylsp_prepare_rename", doc_uri, position=position)
+
     def rename(self, doc_uri, position, new_name):
         return self._hook("pylsp_rename", doc_uri, position=position, new_name=new_name)
 
@@ -804,6 +827,11 @@ class PythonLSPServer(MethodDispatcher):
 
     def m_text_document__formatting(self, textDocument=None, options=None, **_kwargs):
         return self.format_document(textDocument["uri"], options)
+
+    def m_text_document__prepare_rename(
+        self, textDocument=None, position=None, **_kwargs
+    ):
+        return self.prepare_rename(textDocument["uri"], position)
 
     def m_text_document__rename(
         self, textDocument=None, position=None, newName=None, **_kwargs

@@ -8,12 +8,44 @@ from pylsp import _utils, hookimpl, uris
 log = logging.getLogger(__name__)
 
 
+def _rename_location(document, position):
+    # LSP columns count UTF-16 code units, whereas Jedi indexes Python strings.
+    line_number = position["line"]
+    lines = document.lines
+    line = lines[line_number].rstrip("\r\n") if 0 <= line_number < len(lines) else ""
+    prefix = line.encode("utf-16-le")[: 2 * position["character"]]
+    column = len(prefix.decode("utf-16-le", errors="ignore"))
+    return line, {"line": line_number + 1, "column": column}
+
+
+@hookimpl
+def pylsp_prepare_rename(document, position):
+    line, cursor = _rename_location(document, position)
+    if not line:
+        return None
+    references = document.jedi_script().get_references(
+        **cursor, include_builtins=False, scope="file"
+    )
+    for reference in references:
+        if reference.line != cursor["line"] or reference.column is None:
+            continue
+        start = reference.column
+        if start <= cursor["column"] <= start + len(reference.name):
+            first = len(line[:start].encode("utf-16-le")) // 2
+            last = first + len(reference.name.encode("utf-16-le")) // 2
+            return {
+                "start": {"line": position["line"], "character": first},
+                "end": {"line": position["line"], "character": last},
+            }
+    return None
+
+
 @hookimpl
 def pylsp_rename(config, workspace, document, position, new_name):
     log.debug(
         "Executing rename of %s to %s", document.word_at_position(position), new_name
     )
-    kwargs = _utils.position_to_jedi_linecolumn(document, position)
+    _, kwargs = _rename_location(document, position)
     kwargs["new_name"] = new_name
     try:
         refactoring = document.jedi_script().rename(**kwargs)
