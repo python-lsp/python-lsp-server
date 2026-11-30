@@ -144,7 +144,7 @@
       "items": {
         "type": "string"
       },
-      "description": "List of module names for jedi.settings.auto_import_modules."
+      "description": "Modules Jedi imports for runtime introspection. To complete submodule names in statements such as `import numpy.polynomial.`, remove `numpy` from the list (use `[]` if it is the only entry). Jedi then analyzes NumPy statically and may lose docstrings for universal functions such as `numpy.cosh`."
     },
     "pylsp.plugins.jedi.extra_paths": {
       "type": "array",
