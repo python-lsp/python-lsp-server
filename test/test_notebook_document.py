@@ -117,7 +117,7 @@ def test_notebook_document__did_open(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 1, "character": 0},
-                                "end": {"line": 1, "character": 11},
+                                "end": {"line": 1, "character": 10},
                             },
                             "message": "'sys' imported but unused",
                             "severity": 2,
@@ -126,7 +126,7 @@ def test_notebook_document__did_open(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 3, "character": 0},
-                                "end": {"line": 3, "character": 4},
+                                "end": {"line": 3, "character": 3},
                             },
                             "message": "undefined name 'abc'",
                             "severity": 1,
@@ -153,7 +153,7 @@ def test_notebook_document__did_open(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 0, "character": 0},
-                                "end": {"line": 0, "character": 2},
+                                "end": {"line": 0, "character": 1},
                             },
                             "message": "undefined name 'x'",
                             "severity": 1,
@@ -170,7 +170,7 @@ def test_notebook_document__did_open(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 0, "character": 0},
-                                "end": {"line": 0, "character": 2},
+                                "end": {"line": 0, "character": 1},
                             },
                             "message": "undefined name 'y'",
                             "severity": 1,
@@ -207,7 +207,7 @@ def test_notebook_document__did_change(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 0, "character": 0},
-                                "end": {"line": 0, "character": 11},
+                                "end": {"line": 0, "character": 10},
                             },
                             "message": "'sys' imported but unused",
                             "severity": 2,
@@ -329,7 +329,7 @@ def test_notebook_document__did_change(
                             "source": "pyflakes",
                             "range": {
                                 "start": {"line": 0, "character": 0},
-                                "end": {"line": 0, "character": 11},
+                                "end": {"line": 0, "character": 10},
                             },
                             "message": "'sys' imported but unused",
                             "severity": 2,
