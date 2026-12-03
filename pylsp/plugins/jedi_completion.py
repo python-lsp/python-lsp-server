@@ -93,6 +93,7 @@ def pylsp_completions(config, document, position):
         )
         for i, c in enumerate(completions)
     ]
+    completion_sources = list(completions)
 
     # TODO split up once other improvements are merged
     if include_class_objects:
@@ -110,6 +111,7 @@ def pylsp_completions(config, document, position):
                 completion_dict["kind"] = lsp.CompletionItemKind.TypeParameter
                 completion_dict["label"] += " object"
                 ready_completions.append(completion_dict)
+                completion_sources.append(c)
 
     if include_function_objects:
         for i, c in enumerate(completions):
@@ -126,6 +128,7 @@ def pylsp_completions(config, document, position):
                 completion_dict["kind"] = lsp.CompletionItemKind.TypeParameter
                 completion_dict["label"] += " object"
                 ready_completions.append(completion_dict)
+                completion_sources.append(c)
 
     for completion_dict in ready_completions:
         completion_dict["data"] = {"doc_uri": document.uri}
@@ -134,7 +137,7 @@ def pylsp_completions(config, document, position):
     document.shared_data["LAST_JEDI_COMPLETIONS"] = {
         # label is the only required property; here it is assumed to be unique
         completion["label"]: (completion, data)
-        for completion, data in zip(ready_completions, completions)
+        for completion, data in zip(ready_completions, completion_sources)
     }
 
     return ready_completions or None
