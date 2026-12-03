@@ -136,6 +136,11 @@
       "uniqueItems": true,
       "description": "List of errors and warnings to enable."
     },
+    "pylsp.plugins.jedi.enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Enable the built-in Jedi plugins. Individual plugins can be disabled separately."
+    },
     "pylsp.plugins.jedi.auto_import_modules": {
       "type": "array",
       "default": [
