@@ -1,10 +1,12 @@
 # Copyright 2021- Python Language Server Contributors.
 
+from importlib.metadata import distribution
 from unittest.mock import patch
 
 import pytest
 
 from pylsp import IS_WIN
+from pylsp.config.config import Config
 from test.test_notebook_document import wait_for_condition
 from test.test_utils import send_initialize_request
 
@@ -17,6 +19,36 @@ INITIALIZATION_OPTIONS = {
         },
     }
 }
+
+
+def test_disable_jedi_plugins(tmp_path) -> None:
+    disabled = {
+        "plugins": {"jedi": {"enabled": False}, "jedi_completion": {"enabled": True}}
+    }
+    config = Config(tmp_path.as_uri(), {"pylsp": disabled}, 0, {})
+    manager = config.plugin_manager
+    jedi_plugins = {
+        manager.get_plugin(entry.name)
+        for entry in distribution("python-lsp-server").entry_points
+        if entry.group == "pylsp" and entry.name.startswith("jedi_")
+    }
+    assert None not in jedi_plugins
+    assert manager.get_plugin("jedi_completion") in jedi_plugins
+    assert jedi_plugins.issubset(config.disabled_plugins)
+    assert manager.get_plugin("folding") not in config.disabled_plugins
+
+    extra_plugin = object()
+    manager.register(extra_plugin, "jedi_extra")
+    config.update(disabled)
+    assert extra_plugin not in config.disabled_plugins
+
+    config.update(
+        {"plugins": {"jedi": {"enabled": True}, "jedi_hover": {"enabled": False}}}
+    )
+    assert manager.get_plugin("jedi_hover") in config.disabled_plugins
+    assert (jedi_plugins - {manager.get_plugin("jedi_hover")}).isdisjoint(
+        config.disabled_plugins
+    )
 
 
 @pytest.mark.skipif(IS_WIN, reason="Flaky on Windows")

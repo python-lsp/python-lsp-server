@@ -25,6 +25,18 @@ log = logging.getLogger(__name__)
 # Sources of config, first source overrides next source
 DEFAULT_CONFIG_SOURCES = ["pycodestyle"]
 
+JEDI_PLUGINS = {
+    "jedi_completion",
+    "jedi_definition",
+    "jedi_highlight",
+    "jedi_hover",
+    "jedi_references",
+    "jedi_rename",
+    "jedi_signature_help",
+    "jedi_symbols",
+    "jedi_type_definition",
+}
+
 
 class PluginManager(pluggy.PluginManager):
     def _hookexec(
@@ -195,9 +207,12 @@ class Config:
 
     def _update_disabled_plugins(self) -> None:
         # All plugins default to enabled
+        settings = self.settings().get("plugins", {})
+        disable_jedi = not settings.get("jedi", {}).get("enabled", True)
         self._disabled_plugins = [
             plugin
             for name, plugin in self.plugin_manager.list_name_plugin()
-            if not self.settings().get("plugins", {}).get(name, {}).get("enabled", True)
+            if not settings.get(name, {}).get("enabled", True)
+            or (disable_jedi and name in JEDI_PLUGINS)
         ]
         log.info("Disabled plugins: %s", self._disabled_plugins)
