@@ -407,6 +407,77 @@ def test_completion_with_function_objects(config, workspace) -> None:
     assert completions[1]["kind"] == lsp.CompletionItemKind.TypeParameter
 
 
+@pytest.mark.parametrize(
+    ("source", "position", "setting", "expected_labels", "documentation"),
+    [
+        (
+            'class FOOBAR:\n    """Class documentation."""\nFOOB',
+            {"line": 2, "character": 4},
+            "include_class_objects",
+            ["FOOBAR", "FOOBAR object"],
+            "Class documentation.",
+        ),
+        (
+            'def foobar():\n    """Function documentation."""\n    pass\nfoob',
+            {"line": 3, "character": 4},
+            "include_function_objects",
+            ["foobar()", "foobar() object"],
+            "Function documentation.",
+        ),
+    ],
+)
+def test_completion_object_items_resolve(
+    config, workspace, source, position, setting, expected_labels, documentation
+) -> None:
+    doc = Document(DOC_URI, workspace, source)
+    config.capabilities["textDocument"] = {
+        "completion": {"completionItem": {"snippetSupport": True}}
+    }
+    config.update({"plugins": {"jedi_completion": {setting: True}}})
+
+    completions = pylsp_jedi_completions(config, doc, position)
+    assert [item["label"] for item in completions] == expected_labels
+    assert all(item["data"] == {"doc_uri": doc.uri} for item in completions)
+    assert set(doc.shared_data["LAST_JEDI_COMPLETIONS"]) == set(expected_labels)
+
+    for completion in completions:
+        resolved = pylsp_jedi_completion_item_resolve(config, completion.copy(), doc)
+        assert documentation in resolved["documentation"]["value"]
+
+
+def test_completion_mixed_object_items_resolve(config, workspace) -> None:
+    source = (
+        'class Fooclass:\n    """Class documentation."""\n    pass\n\n'
+        'def Foofunc():\n    """Function documentation."""\n    pass\n\nFoo'
+    )
+    doc = Document(DOC_URI, workspace, source)
+    config.capabilities["textDocument"] = {
+        "completion": {"completionItem": {"snippetSupport": True}}
+    }
+    config.update(
+        {
+            "plugins": {
+                "jedi_completion": {
+                    "include_class_objects": True,
+                    "include_function_objects": True,
+                }
+            }
+        }
+    )
+
+    completions = pylsp_jedi_completions(config, doc, {"line": 8, "character": 3})
+    labels = [item["label"] for item in completions]
+    assert labels == ["Fooclass", "Foofunc()", "Fooclass object", "Foofunc() object"]
+    assert len(labels) == len(set(labels))
+    assert set(doc.shared_data["LAST_JEDI_COMPLETIONS"]) == set(labels)
+
+    for item in completions:
+        assert item["data"] == {"doc_uri": doc.uri}
+        resolved = pylsp_jedi_completion_item_resolve(config, item.copy(), doc)
+        expected = "Class" if item["label"].startswith("Fooclass") else "Function"
+        assert f"{expected} documentation." in resolved["documentation"]["value"]
+
+
 def test_snippet_parsing(config, workspace) -> None:
     doc = "divmod"
     completion_position = {"line": 0, "character": 6}
