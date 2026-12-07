@@ -3,6 +3,8 @@
 
 import os
 
+import pytest
+
 from pylsp import lsp, uris
 from pylsp.plugins import pydocstyle_lint
 from pylsp.workspace import Document
@@ -32,7 +34,7 @@ def test_pydocstyle(config, workspace) -> None:
         "severity": lsp.DiagnosticSeverity.Warning,
         "range": {
             "start": {"line": 0, "character": 0},
-            "end": {"line": 0, "character": 11},
+            "end": {"line": 0, "character": 10},
         },
         "source": "pydocstyle",
     }
@@ -57,3 +59,34 @@ def test_pydocstyle_invalid_source(config, workspace) -> None:
     diags = pydocstyle_lint.pylsp_lint(config, workspace, doc)
     # We're unable to parse the file, so can't get any pydocstyle diagnostics
     assert not diags
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    "source, code, line, start, end",
+    [
+        ('"""Module."""\n\ndef longer_name():\n    pass\n', "D103", 2, 0, 18),
+        (
+            '"""Module."""\n\nclass Example:\n    """Class."""\n\n    def method(self):\n        pass\n',
+            "D102",
+            5,
+            4,
+            21,
+        ),
+        ('"""Module."""\n\ndef \U00010400():\n    pass\n', "D103", 2, 0, 9),
+    ],
+)
+def test_diagnostic_uses_definition_line(
+    config, workspace, newline, source, code, line, start, end
+):
+    config.update({"plugins": {"pydocstyle": {"select": [code]}}})
+    doc = Document(DOC_URI, workspace, source.replace("\n", newline))
+
+    diagnostics = pydocstyle_lint.pylsp_lint(config, workspace, doc)
+
+    assert len(diagnostics) == 1
+    assert diagnostics[0]["code"] == code
+    assert diagnostics[0]["range"] == {
+        "start": {"line": line, "character": start},
+        "end": {"line": line, "character": end},
+    }
