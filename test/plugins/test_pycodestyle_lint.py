@@ -24,6 +24,32 @@ import json
 """
 
 
+@pytest.mark.parametrize("newline", ["", "\n", "\r\n"])
+@pytest.mark.parametrize(
+    "source, start, end",
+    [
+        ("value=1", 5, 7),
+        ('"\u00e9"; value=1', 10, 12),
+        ('"\U0001f600"; value=1', 11, 13),
+        ('"\U0001f600\U0001f600"; value=1', 13, 15),
+        ('"e\u0301"; value=1', 11, 13),
+        ("\U00010400=1", 2, 4),
+    ],
+)
+def test_diagnostic_utf16_columns(workspace, newline, source, start, end):
+    workspace._config.update({"plugins": {"pycodestyle": {"select": ["E225"]}}})
+    doc = Document(DOC_URI, workspace, source + newline)
+
+    diagnostics = pycodestyle_lint.pylsp_lint(workspace, doc)
+
+    assert len(diagnostics) == 1
+    assert diagnostics[0]["code"] == "E225"
+    assert diagnostics[0]["range"] == {
+        "start": {"line": 0, "character": start},
+        "end": {"line": 0, "character": end},
+    }
+
+
 def test_pycodestyle(workspace) -> None:
     doc = Document(DOC_URI, workspace, DOC)
     diags = pycodestyle_lint.pylsp_lint(workspace, doc)
@@ -37,7 +63,7 @@ def test_pycodestyle(workspace) -> None:
     assert mod_import["code"] == "W191"
     assert mod_import["severity"] == lsp.DiagnosticSeverity.Warning
     assert mod_import["range"]["start"] == {"line": 3, "character": 0}
-    assert mod_import["range"]["end"] == {"line": 3, "character": 6}
+    assert mod_import["range"]["end"] == {"line": 3, "character": 5}
 
     msg = "W391 blank line at end of file"
     mod_import = [d for d in diags if d["message"] == msg][0]
@@ -45,7 +71,7 @@ def test_pycodestyle(workspace) -> None:
     assert mod_import["code"] == "W391"
     assert mod_import["severity"] == lsp.DiagnosticSeverity.Warning
     assert mod_import["range"]["start"] == {"line": 10, "character": 0}
-    assert mod_import["range"]["end"] == {"line": 10, "character": 1}
+    assert mod_import["range"]["end"] == {"line": 10, "character": 0}
 
     msg = "E201 whitespace after '('"
     mod_import = [d for d in diags if d["message"] == msg][0]
@@ -53,7 +79,7 @@ def test_pycodestyle(workspace) -> None:
     assert mod_import["code"] == "E201"
     assert mod_import["severity"] == lsp.DiagnosticSeverity.Warning
     assert mod_import["range"]["start"] == {"line": 2, "character": 10}
-    assert mod_import["range"]["end"] == {"line": 2, "character": 14}
+    assert mod_import["range"]["end"] == {"line": 2, "character": 13}
 
     msg = "E128 continuation line under-indented for visual indent"
     mod_import = [d for d in diags if d["message"] == msg][0]
@@ -61,7 +87,7 @@ def test_pycodestyle(workspace) -> None:
     assert mod_import["code"] == "E128"
     assert mod_import["severity"] == lsp.DiagnosticSeverity.Warning
     assert mod_import["range"]["start"] == {"line": 5, "character": 1}
-    assert mod_import["range"]["end"] == {"line": 5, "character": 10}
+    assert mod_import["range"]["end"] == {"line": 5, "character": 9}
 
 
 def test_pycodestyle_config(workspace) -> None:
