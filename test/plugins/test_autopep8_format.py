@@ -67,6 +67,31 @@ def test_no_change(config, workspace) -> None:
     assert not pylsp_format_document(config, workspace, doc, options=None)
 
 
+@pytest.mark.parametrize(
+    "end_character, expected",
+    [
+        (0, "first = 1\nsecond=2\n"),
+        (1, "first = 1\nsecond = 2\n"),
+    ],
+)
+def test_range_format_preserves_exclusive_end(
+    config, workspace, end_character, expected
+) -> None:
+    doc = Document(DOC_URI, workspace, "first=1\nsecond=2\n")
+    selected_range = {
+        "start": {"line": 0, "character": 1},
+        "end": {"line": 1, "character": end_character},
+    }
+
+    result = pylsp_format_range(config, workspace, doc, selected_range, options=None)
+
+    assert result[0]["newText"] == expected
+    assert selected_range == {
+        "start": {"line": 0, "character": 1},
+        "end": {"line": 1, "character": end_character},
+    }
+
+
 def test_hanging_indentation(config, workspace) -> None:
     doc = Document(DOC_URI, workspace, INDENTED_DOC)
     res = pylsp_format_document(config, workspace, doc, options=None)
