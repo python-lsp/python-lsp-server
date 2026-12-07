@@ -52,6 +52,32 @@ def test_no_change(workspace) -> None:
     assert not pylsp_format_document(workspace, doc, options=None)
 
 
+@pytest.mark.parametrize(
+    "end_line, end_character, expected",
+    [
+        (0, 2, "first = 1\nsecond=2\nthird=3\n"),
+        (1, 0, "first = 1\nsecond=2\nthird=3\n"),
+        (1, 1, "first = 1\nsecond = 2\nthird=3\n"),
+    ],
+)
+def test_range_does_not_format_following_statements(
+    workspace, end_line, end_character, expected
+):
+    doc = Document(DOC_URI, workspace, "first=1\nsecond=2\nthird=3\n")
+    selected_range = {
+        "start": {"line": 0, "character": 1},
+        "end": {"line": end_line, "character": end_character},
+    }
+
+    result = pylsp_format_range(doc, selected_range, None)
+
+    assert apply_text_edits(doc, result) == expected
+    assert selected_range == {
+        "start": {"line": 0, "character": 1},
+        "end": {"line": end_line, "character": end_character},
+    }
+
+
 def test_config_file(tmpdir, workspace) -> None:
     # a config file in the same directory as the source file will be used
     conf = tmpdir.join(".style.yapf")
