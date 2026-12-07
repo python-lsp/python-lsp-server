@@ -1,9 +1,13 @@
 # Copyright 2017-2020 Palantir Technologies, Inc.
 # Copyright 2021- Python Language Server Contributors.
 
+from copy import deepcopy
+
+import pycodestyle
 import pytest
 
 from pylsp import uris
+from pylsp.plugins import autopep8_format
 from pylsp.plugins.autopep8_format import pylsp_format_document, pylsp_format_range
 from pylsp.workspace import Document
 
@@ -65,6 +69,29 @@ def test_range_format(config, workspace) -> None:
 def test_no_change(config, workspace) -> None:
     doc = Document(DOC_URI, workspace, GOOD_DOC)
     assert not pylsp_format_document(config, workspace, doc, options=None)
+
+
+def test_formatter_recovers_after_failure(config, workspace, monkeypatch) -> None:
+    monkeypatch.setattr(pycodestyle, "_checks", deepcopy(pycodestyle._checks))
+    real_fix_code = autopep8_format.fix_code
+    attempts = 0
+
+    def fail_once(source, options):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("formatter failed")
+        return real_fix_code(source, options=options)
+
+    monkeypatch.setattr(autopep8_format, "fix_code", fail_once)
+    doc = Document(DOC_URI, workspace, "value=1\n")
+    with pytest.raises(RuntimeError, match="formatter failed"):
+        pylsp_format_document(config, workspace, doc, options=None)
+
+    result = pylsp_format_document(config, workspace, doc, options=None)
+
+    assert result[0]["newText"] == "value = 1\n"
+    assert attempts == 2
 
 
 def test_hanging_indentation(config, workspace) -> None:
