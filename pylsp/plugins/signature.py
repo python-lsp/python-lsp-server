@@ -8,9 +8,9 @@ from pylsp import _utils, hookimpl
 
 log = logging.getLogger(__name__)
 
-SPHINX = re.compile(r"\s*:param\s+(?P<param>\w+):\s*(?P<doc>[^\n]+)")
-EPYDOC = re.compile(r"\s*@param\s+(?P<param>\w+):\s*(?P<doc>[^\n]+)")
-GOOGLE = re.compile(r"\s*(?P<param>\w+).*:\s*(?P<doc>[^\n]+)")
+SPHINX = re.compile(r"\s*:param\s+\*{0,2}(?P<param>\w+):\s*(?P<doc>[^\n]+)")
+EPYDOC = re.compile(r"\s*@param\s+\*{0,2}(?P<param>\w+):\s*(?P<doc>[^\n]+)")
+GOOGLE = re.compile(r"\s*\*{0,2}(?P<param>\w+)(?:\s*\(.*?\))?\s*:\s*(?P<doc>[^\n]+)")
 
 DOC_REGEX = [SPHINX, EPYDOC, GOOGLE]
 
