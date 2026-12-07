@@ -52,6 +52,24 @@ def test_no_change(workspace) -> None:
     assert not pylsp_format_document(workspace, doc, options=None)
 
 
+@pytest.mark.parametrize(
+    "filename, ignored", [("ignored.py", True), ("other.py", False)]
+)
+def test_format_respects_yapfignore(workspace, tmpdir, monkeypatch, filename, ignored):
+    tmpdir.join(".yapfignore").write("ignored.py\n")
+    monkeypatch.chdir(tmpdir)
+    doc = Document(
+        uris.from_fs_path(str(tmpdir.join(filename))), workspace, "value=1\n"
+    )
+
+    result = pylsp_format_document(workspace, doc, options=None)
+
+    if ignored:
+        assert result == []
+    else:
+        assert apply_text_edits(doc, result) == "value = 1\n"
+
+
 def test_config_file(tmpdir, workspace) -> None:
     # a config file in the same directory as the source file will be used
     conf = tmpdir.join(".style.yapf")

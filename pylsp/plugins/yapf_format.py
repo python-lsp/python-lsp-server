@@ -45,7 +45,14 @@ def get_style_config(document_path, options=None):
     exclude_patterns_from_ignore_file = file_resources.GetExcludePatternsForDir(
         os.getcwd()
     )
-    if file_resources.IsIgnored(document_path, exclude_patterns_from_ignore_file):
+    try:
+        candidate_paths = (document_path, os.path.relpath(document_path))
+    except ValueError:
+        candidate_paths = (document_path,)
+    if any(
+        file_resources.IsIgnored(path, exclude_patterns_from_ignore_file)
+        for path in candidate_paths
+    ):
         return []
 
     # Get the default styles as a string
@@ -176,6 +183,8 @@ def _format(document, lines=None, options=None):
         eol_chars = "\n"
 
     style_config = get_style_config(document_path=document.path, options=options)
+    if style_config == []:
+        return []
 
     diff_txt, changed = FormatCode(
         source,
