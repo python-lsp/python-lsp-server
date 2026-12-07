@@ -78,18 +78,22 @@ class PyCodeStyleDiagnosticReport(pycodestyle.BaseReport):
         if code in self.expected:
             return
 
-        # PyCodeStyle will sometimes give you an error the line after the end of the file
-        #   e.g. no newline at end of file
-        # In that case, the end offset should just be some number ~100
-        # (because why not? There's nothing to underline anyways)
+        # Preserve the fallback for diagnostics on a line beyond EOF.
+        start_character = offset
+        end_character = 100
+        if 0 < line_number <= len(self.lines):
+            line = self.lines[line_number - 1].rstrip("\r\n")
+            # Pycodestyle columns count code points, not UTF-16 code units.
+            start_character = (
+                len(line[:offset].encode("utf-16-le", "surrogatepass")) // 2
+            )
+            end_character = len(line.encode("utf-16-le", "surrogatepass")) // 2
+
         err_range = {
-            "start": {"line": line_number - 1, "character": offset},
+            "start": {"line": line_number - 1, "character": start_character},
             "end": {
-                # FIXME: It's a little naiive to mark until the end of the line, can we not easily do better?
                 "line": line_number - 1,
-                "character": 100
-                if line_number > len(self.lines)
-                else len(self.lines[line_number - 1]),
+                "character": end_character,
             },
         }
         diagnostic = {

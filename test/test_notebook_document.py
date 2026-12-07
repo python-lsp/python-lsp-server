@@ -135,7 +135,7 @@ def test_notebook_document__did_open(
                             "source": "pycodestyle",
                             "range": {
                                 "start": {"line": 1, "character": 0},
-                                "end": {"line": 1, "character": 11},
+                                "end": {"line": 1, "character": 10},
                             },
                             "message": "E303 too many blank lines (4)",
                             "code": "E303",
