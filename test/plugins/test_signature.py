@@ -118,3 +118,30 @@ def test_signature_without_docstring(
     sigs = sig_info["signatures"]
     assert len(sigs) == 1
     assert sigs[0]["documentation"] == {"kind": "markdown", "value": ""}
+
+
+@pytest.mark.parametrize(
+    "annotation, description",
+    [
+        ("", "Protocol: https://example.test:8080/path"),
+        ("(str)", "Protocol: https://example.test:8080/path"),
+        ("(:obj:`str`, optional)", "Protocol: https://example.test:8080/path"),
+        ("(dict[str, str])", "Key: value"),
+        ("", "Ordinary documentation"),
+        ("(str)", "Ordinary documentation"),
+    ],
+)
+def test_google_parameter_description_colons(workspace, annotation, description):
+    source = (
+        'def collect(value):\n    """Collect a value.\n\n    Args:\n'
+        f'        value {annotation}: {description}\n    """\n    pass\n\ncollect('
+    )
+    doc = Document(DOC_URI, workspace, source)
+    position = {"line": len(source.splitlines()) - 1, "character": len("collect(")}
+
+    result = signature.pylsp_signature_help(doc._config, doc, position)
+
+    assert result["signatures"][0]["parameters"][0]["documentation"] == {
+        "kind": "markdown",
+        "value": description,
+    }
