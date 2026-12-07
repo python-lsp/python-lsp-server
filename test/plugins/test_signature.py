@@ -151,3 +151,38 @@ def test_google_parameter_description_colons(workspace, annotation, description)
         "kind": "markdown",
         "value": description,
     }
+
+
+@pytest.mark.parametrize(
+    "parameter_docs",
+    [
+        "    Args:\n        *args: Positional: values.\n        **kwargs: Keyword: values.",
+        "    Args:\n        *args (tuple[int, ...]): Positional: values.\n"
+        "        **kwargs (dict[str, str]): Keyword: values.",
+        "    Args:\n        *args (tuple(int, str)): Positional: values.\n"
+        "        **kwargs (:obj:`dict`, optional): Keyword: values.",
+        "    :param *args: Positional: values.\n    :param **kwargs: Keyword: values.",
+        "    @param *args: Positional: values.\n    @param **kwargs: Keyword: values.",
+    ],
+    ids=["google", "google-typed", "google-nested", "sphinx", "epydoc"],
+)
+def test_variadic_parameter_documentation(workspace, parameter_docs) -> None:
+    source = (
+        'def collect(*args, **kwargs):\n    """Collect values.\n\n'
+        f'{parameter_docs}\n    """\n    pass\n\ncollect('
+    )
+    doc = Document(DOC_URI, workspace, source)
+    position = {"line": len(source.splitlines()) - 1, "character": len("collect(")}
+
+    result = signature.pylsp_signature_help(doc._config, doc, position)
+
+    assert result["signatures"][0]["parameters"] == [
+        {
+            "label": "args",
+            "documentation": {"kind": "markdown", "value": "Positional: values."},
+        },
+        {
+            "label": "kwargs",
+            "documentation": {"kind": "markdown", "value": "Keyword: values."},
+        },
+    ]
