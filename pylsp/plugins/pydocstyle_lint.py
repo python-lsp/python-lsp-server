@@ -97,10 +97,11 @@ def pylsp_lint(config, workspace, document):
 
 def _parse_diagnostic(document, error):
     lineno = error.definition.start - 1
-    line = document.lines[0] if document.lines else ""
+    lines = document.lines
+    line = lines[lineno].rstrip("\r\n") if 0 <= lineno < len(lines) else ""
 
     start_character = len(line) - len(line.lstrip())
-    end_character = len(line)
+    end_character = len(line.encode("utf-16-le", "surrogatepass")) // 2
 
     return {
         "source": "pydocstyle",
