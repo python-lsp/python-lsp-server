@@ -129,6 +129,12 @@ def test_signature_without_docstring(
         ("(dict[str, str])", "Key: value"),
         ("", "Ordinary documentation"),
         ("(str)", "Ordinary documentation"),
+        ("(tuple(int, str))", "Ordinary documentation"),
+        (
+            "(Callable[[tuple(int, str)], str])",
+            "Protocol: https://example.test:8080/path",
+        ),
+        ("(str)", "Read (cached): value"),
     ],
 )
 def test_google_parameter_description_colons(workspace, annotation, description):

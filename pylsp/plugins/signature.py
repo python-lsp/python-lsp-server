@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 SPHINX = re.compile(r"\s*:param\s+(?P<param>\w+):\s*(?P<doc>[^\n]+)")
 EPYDOC = re.compile(r"\s*@param\s+(?P<param>\w+):\s*(?P<doc>[^\n]+)")
-GOOGLE = re.compile(r"\s*(?P<param>\w+)(?:\s*\([^)]*\))?\s*:\s*(?P<doc>[^\n]+)")
+GOOGLE = re.compile(r"\s*(?P<param>\w+)(?:\s*\(.*?\))?\s*:\s*(?P<doc>[^\n]+)")
 
 DOC_REGEX = [SPHINX, EPYDOC, GOOGLE]
 
