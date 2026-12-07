@@ -24,19 +24,16 @@ def pylsp_format_document(workspace, document, options):
 @hookimpl
 def pylsp_format_range(document, range, options):
     log.info("Formatting document %s in range %s with yapf", document, range)
-    # First we 'round' the range up/down to full lines only
-    range["start"]["character"] = 0
-    range["end"]["line"] += 1
-    range["end"]["character"] = 0
-
     # From Yapf docs:
     # lines: (list of tuples of integers) A list of tuples of lines, [start, end],
     #   that we want to format. The lines are 1-based indexed. It can be used by
     #   third-party code (e.g., IDEs) when reformatting a snippet of code rather
     #   than a whole file.
 
-    # Add 1 for 1-indexing vs LSP's 0-indexing
-    lines = [(range["start"]["line"] + 1, range["end"]["line"] + 1)]
+    # Convert the exclusive LSP range to inclusive, one-based lines.
+    start_line = range["start"]["line"] + 1
+    end_line = range["end"]["line"] + (1 if range["end"]["character"] else 0)
+    lines = [(start_line, max(start_line, end_line))]
     return _format(document, lines=lines, options=options)
 
 
