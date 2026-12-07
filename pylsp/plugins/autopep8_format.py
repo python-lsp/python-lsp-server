@@ -24,13 +24,10 @@ def pylsp_format_document(config, workspace, document, options):
 def pylsp_format_range(config, workspace, document, range, options):
     log.info("Formatting document %s in range %s with autopep8", document, range)
 
-    # First we 'round' the range up/down to full lines only
-    range["start"]["character"] = 0
-    range["end"]["line"] += 1
-    range["end"]["character"] = 0
-
-    # Add 1 for 1-indexing vs LSP's 0-indexing
-    line_range = (range["start"]["line"] + 1, range["end"]["line"])
+    # An exclusive end at column zero does not include that line.
+    start_line = range["start"]["line"] + 1
+    end_line = range["end"]["line"] + (1 if range["end"]["character"] else 0)
+    line_range = (start_line, max(start_line, end_line))
     return _format(config, document, line_range=line_range)
 
 
