@@ -117,6 +117,27 @@ def test_pycodestyle_config(workspace) -> None:
     assert [d for d in diags if d["code"] == "W391"]
 
 
+@pytest.mark.parametrize(
+    "filename, pattern, excluded",
+    [
+        ("ignored.py", "ignored.py", True),
+        ("generated_file.py", "generated_*.py", True),
+        ("ordinary.py", "ignored.py", False),
+    ],
+)
+def test_configured_excluded_documents(workspace, filename, pattern, excluded):
+    workspace._config.update({"plugins": {"pycodestyle": {"exclude": [pattern]}}})
+    uri = uris.from_fs_path(os.path.join(workspace.root_path, filename))
+    doc = Document(uri, workspace, "value=1\n")
+
+    diagnostics = pycodestyle_lint.pylsp_lint(workspace, doc)
+
+    if excluded:
+        assert diagnostics == []
+    else:
+        assert any(diagnostic["code"] == "E225" for diagnostic in diagnostics)
+
+
 @pytest.mark.parametrize("newline", ["\r\n", "\r"])
 def test_line_endings(workspace, newline) -> None:
     """

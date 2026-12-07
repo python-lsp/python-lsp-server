@@ -41,6 +41,8 @@ def pylsp_lint(workspace, document):
         }
         kwargs = {k: v for k, v in opts.items() if v}
         styleguide = pycodestyle.StyleGuide(kwargs)
+        if styleguide.excluded(document.path):
+            return []
 
         # Use LF to lint file because other line endings can give false positives.
         # See spyder-ide/spyder#19565 for context.
