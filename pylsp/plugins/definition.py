@@ -22,23 +22,41 @@ log = logging.getLogger(__name__)
 MAX_JEDI_GOTO_HOPS = 100
 
 
-def _resolve_definition(
-    maybe_defn: Name, script: Script, settings: dict[str, Any]
-) -> Name:
-    for _ in range(MAX_JEDI_GOTO_HOPS):
-        if maybe_defn.is_definition() or maybe_defn.module_path != script.path:
-            break
-        defns = script.goto(
-            follow_imports=settings.get("follow_imports", True),
-            follow_builtin_imports=settings.get("follow_builtin_imports", True),
-            line=maybe_defn.line,
-            column=maybe_defn.column,
+def _resolve_definitions(
+    candidates: list[Name], script: Script, settings: dict[str, Any]
+) -> list[Name]:
+    pending = list(reversed(candidates))
+    visited = set()
+    resolved = []
+    hops = 0
+    while pending:
+        candidate = pending.pop()
+        if candidate.is_definition():
+            resolved.append(candidate)
+            continue
+        if (
+            candidate.module_path != script.path
+            or candidate.line is None
+            or candidate.column is None
+            or hops >= MAX_JEDI_GOTO_HOPS
+        ):
+            continue
+        position = (candidate.line, candidate.column)
+        if position in visited:
+            continue
+        visited.add(position)
+        hops += 1
+        pending.extend(
+            reversed(
+                script.goto(
+                    follow_imports=settings.get("follow_imports", True),
+                    follow_builtin_imports=settings.get("follow_builtin_imports", True),
+                    line=candidate.line,
+                    column=candidate.column,
+                )
+            )
         )
-        if len(defns) == 1:
-            maybe_defn = defns[0]
-        else:
-            break
-    return maybe_defn
+    return resolved
 
 
 @hookimpl
@@ -57,25 +75,35 @@ def pylsp_definitions(
             follow_builtin_imports=settings.get("follow_builtin_imports", True),
             **code_position,
         )
-        definitions = [_resolve_definition(d, script, settings) for d in definitions]
+        definitions = _resolve_definitions(definitions, script, settings)
     finally:
         jedi.settings.auto_import_modules = auto_import_modules
 
     follow_builtin_defns = settings.get("follow_builtin_definitions", True)
-    return [
-        {
-            "uri": uris.uri_with(document.uri, path=str(d.module_path)),
-            "range": {
-                "start": {"line": d.line - 1, "character": d.column},
-                "end": {"line": d.line - 1, "character": d.column + len(d.name)},
-            },
-        }
-        for d in definitions
-        if d.is_definition()
-        and d.line is not None
-        and d.column is not None
-        and (follow_builtin_defns or _not_internal_definition(d))
-    ]
+    locations = []
+    seen = set()
+    for definition in definitions:
+        if definition.line is None or definition.column is None:
+            continue
+        if not follow_builtin_defns and not _not_internal_definition(definition):
+            continue
+        uri = uris.uri_with(document.uri, path=str(definition.module_path))
+        line, column = definition.line - 1, definition.column
+        end_column = column + len(definition.name)
+        key = (uri, line, column, end_column)
+        if key in seen:
+            continue
+        seen.add(key)
+        locations.append(
+            {
+                "uri": uri,
+                "range": {
+                    "start": {"line": line, "character": column},
+                    "end": {"line": line, "character": end_column},
+                },
+            }
+        )
+    return locations
 
 
 def _not_internal_definition(definition: Name) -> bool:
