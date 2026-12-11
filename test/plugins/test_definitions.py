@@ -4,6 +4,7 @@
 import os
 
 import jedi
+import pytest
 
 from pylsp import uris
 from pylsp.plugins.definition import pylsp_definitions
@@ -199,3 +200,28 @@ def test_definition_without_source_position(config, workspace, monkeypatch) -> N
     # follow_builtin_definitions defaults to True, so the None-guard in the
     # return comprehension is the only thing preventing the crash.
     assert pylsp_definitions(config, doc, {"line": 3, "character": 6}) == []
+
+
+@pytest.mark.parametrize("line", (5, 6))
+def test_branching_subscript_assignments(config, workspace, line) -> None:
+    code = "import sys\n\nd = {}\nif sys.argv:\n    d[0] = 0\nd[1] = 1\nd[2] = 2\n"
+    doc = Document(DOC_URI, workspace, code)
+    expected = [
+        {
+            "uri": DOC_URI,
+            "range": {
+                "start": {"line": 2, "character": 0},
+                "end": {"line": 2, "character": 1},
+            },
+        },
+    ]
+    assert pylsp_definitions(config, doc, {"line": line, "character": 0}) == expected
+
+
+def test_branching_subscript_preserves_distinct_definitions(config, workspace) -> None:
+    code = (
+        "import sys\nif sys.argv:\n    d = {}\nelse:\n    d = {}\nd[0] = 0\nd[1] = 1\n"
+    )
+    doc = Document(DOC_URI, workspace, code)
+    definitions = pylsp_definitions(config, doc, {"line": 6, "character": 0})
+    assert sorted(item["range"]["start"]["line"] for item in definitions) == [2, 4]
