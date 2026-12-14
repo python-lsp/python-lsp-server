@@ -74,8 +74,8 @@ This server can be configured using the `workspace/didChangeConfiguration` metho
 | `pylsp.plugins.rope_completion.enabled` | `boolean` | Enable or disable the plugin. | `false` |
 | `pylsp.plugins.rope_completion.eager` | `boolean` | Resolve documentation and detail eagerly. | `false` |
 | `pylsp.plugins.yapf.enabled` | `boolean` | Enable or disable the plugin. | `true` |
-| `pylsp.rope.extensionModules` | `string` | Builtin and c-extension modules that are allowed to be imported and inspected by rope. | `null` |
-| `pylsp.rope.ropeFolder` | `array` of unique `string` items | The name of the folder in which rope stores project configurations and data.  Pass `null` for not using such a folder at all. | `null` |
+| `pylsp.rope.extensionModules` | `array` of unique `string` items | Builtin and c-extension modules that are allowed to be imported and inspected by rope. | `null` |
+| `pylsp.rope.ropeFolder` | `string` | The name of the folder in which rope stores project configurations and data.  Pass `null` for not using such a folder at all. | `null` |
 | `pylsp.signature.formatter` | `string` (one of: `'black'`, `'ruff'`, `None`) | Formatter to use for reformatting signatures in docstrings. | `"black"` |
 | `pylsp.signature.include_docstring` | `boolean` | Include signature docstring. | `true` |
 | `pylsp.signature.line_length` | `integer` | Maximum line length in signatures. | `88` |
