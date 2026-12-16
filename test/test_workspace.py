@@ -150,6 +150,65 @@ def test_multiple_workspaces(tmpdir, pylsp) -> None:
     assert workspace1_uri not in pylsp.workspaces
 
 
+@pytest.mark.parametrize("remove_root", [False, True])
+def test_open_buffer_survives_workspace_removal(
+    pylsp_w_workspace_folders, remove_root
+) -> None:
+    pylsp, folders = pylsp_w_workspace_folders
+    old_folder = folders[0 if remove_root else 1]
+    old_workspace_uri = path_as_uri(str(old_folder))
+    old_workspace = pylsp.workspaces[old_workspace_uri]
+    file = old_folder.join("example.py")
+    file.write("on_disk = True")
+    uri = path_as_uri(str(file))
+    pylsp.m_text_document__did_open(
+        textDocument={"uri": uri, "version": 1, "text": "unsaved = True"}
+    )
+
+    pylsp.m_workspace__did_change_workspace_folders(
+        {"removed": [{"uri": old_workspace_uri}]}
+    )
+
+    new_workspace = pylsp._match_uri_to_workspace(uri)
+    document = new_workspace.get_maybe_document(uri)
+    assert document is not None
+    assert document.source == "unsaved = True"
+    assert document._workspace is new_workspace
+    assert uri not in old_workspace.documents
+
+    pylsp.m_text_document__did_change(
+        textDocument={"uri": uri, "version": 2},
+        contentChanges=[{"text": "unsaved = False"}],
+    )
+    assert document.source == "unsaved = False"
+    assert document.version == 2
+
+
+def test_open_notebook_cells_follow_their_notebook(pylsp, tmpdir) -> None:
+    folder = tmpdir.mkdir("notebooks")
+    folder_uri = path_as_uri(str(folder))
+    notebook_uri = path_as_uri(str(folder.join("example.ipynb")))
+    cell_uri = "vscode-notebook-cell:" + notebook_uri.removeprefix("file:") + "#cell"
+    pylsp.m_notebook_document__did_open(
+        notebookDocument={
+            "uri": notebook_uri,
+            "notebookType": "jupyter-notebook",
+            "cells": [{"kind": 2, "document": cell_uri}],
+        },
+        cellTextDocuments=[
+            {"uri": cell_uri, "languageId": "python", "text": "example = 1"}
+        ],
+    )
+
+    pylsp.m_workspace__did_change_workspace_folders({"added": [{"uri": folder_uri}]})
+
+    workspace = pylsp.workspaces[folder_uri]
+    notebook = workspace.get_maybe_document(notebook_uri)
+    assert notebook.workspace is workspace
+    assert notebook.cell_data()[cell_uri]["source"] == "example = 1"
+    assert cell_uri not in pylsp.workspace.documents
+
+
 def test_multiple_workspaces_wrong_removed_uri(pylsp, tmpdir) -> None:
     workspace = {"uri": str(tmpdir.mkdir("Test123"))}
     event = {"added": [], "removed": [workspace]}

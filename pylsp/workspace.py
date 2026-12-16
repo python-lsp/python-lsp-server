@@ -418,6 +418,13 @@ class Document:
         self._rope_project_builder = rope_project_builder
         self._lock = RLock()
 
+    @lock
+    def _set_workspace(self, workspace) -> None:
+        self._extra_sys_path = workspace.source_roots(self.path)
+        self._workspace = workspace
+        self._config = workspace._config
+        self._rope_project_builder = workspace._rope_project_builder
+
     def __str__(self):
         return str(self.uri)
 
