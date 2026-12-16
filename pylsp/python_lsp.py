@@ -843,6 +843,7 @@ class PythonLSPServer(MethodDispatcher):
             return
         added = event.get("added", [])
         removed = event.get("removed", [])
+        previous_workspaces = dict.fromkeys([self.workspace, *self.workspaces.values()])
 
         for removed_info in removed:
             if "uri" in removed_info:
@@ -885,13 +886,18 @@ class PythonLSPServer(MethodDispatcher):
                 self.config = new_root_workspace._config
                 self.workspace = new_root_workspace
 
-        # Migrate documents that are on the root workspace and have a better
-        # match now
-        doc_uris = list(self.workspace._docs.keys())
-        for uri in doc_uris:
-            doc = self.workspace._docs.pop(uri)
-            new_workspace = self._match_uri_to_workspace(uri)
-            new_workspace._docs[uri] = doc
+        for workspace in previous_workspaces:
+            for uri, document in list(workspace.documents.items()):
+                owner_uri = document.notebook_uri if isinstance(document, Cell) else uri
+                new_workspace = self._match_uri_to_workspace(owner_uri)
+                if new_workspace is workspace:
+                    continue
+                if isinstance(document, Notebook):
+                    document.workspace = new_workspace
+                else:
+                    document._set_workspace(new_workspace)
+                workspace.rm_document(uri)
+                new_workspace.documents[uri] = document
 
     def m_workspace__did_change_watched_files(self, changes=None, **_kwargs):
         changed_py_files = set()
