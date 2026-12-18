@@ -5,6 +5,7 @@ import pathlib
 import pytest
 
 from pylsp import uris
+from pylsp.workspace import Workspace
 
 DOC_URI = uris.from_fs_path(__file__)
 NOTEBOOK_URI = uris.from_fs_path("notebook_uri")
@@ -80,6 +81,22 @@ def test_root_project_with_no_setup_py(pylsp) -> None:
     pylsp.workspace.put_document(test_uri, "assert True")
     test_doc = pylsp.workspace.get_document(test_uri)
     assert workspace_root in test_doc.sys_path()
+
+
+def test_relative_import_without_workspace_root(tmp_path, endpoint) -> None:
+    package = tmp_path / "pkg"
+    package.mkdir()
+    init = package / "__init__.py"
+    init.write_text("from . import helper\nhelper.", encoding="utf-8")
+    (package / "helper.py").write_text(
+        "def sibling_function(): pass\n", encoding="utf-8"
+    )
+
+    workspace = Workspace("", endpoint)
+    document = workspace.get_document(init.as_uri())
+    script = document.jedi_script(use_document_path=True)
+    assert "sibling_function" in {item.name for item in script.complete()}
+    assert workspace.source_roots(str(init)) == []
 
 
 def test_multiple_workspaces_from_initialize(pylsp_w_workspace_folders) -> None:
