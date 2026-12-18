@@ -25,6 +25,7 @@ OPTIONS = [
     ("indent-size", "plugins.pycodestyle.indentSize", int),
     ("select", "plugins.pycodestyle.select", list),
     # flake8
+    ("builtins", "plugins.flake8.builtins", list),
     ("exclude", "plugins.flake8.exclude", list),
     ("extend-ignore", "plugins.flake8.extendIgnore", list),
     ("extend-select", "plugins.flake8.extendSelect", list),

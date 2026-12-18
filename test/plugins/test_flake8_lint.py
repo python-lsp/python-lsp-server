@@ -44,6 +44,19 @@ def test_flake8_unsaved(workspace) -> None:
     assert unused_var["tags"] == [lsp.DiagnosticTag.Unnecessary]
 
 
+def test_flake8_builtins(workspace) -> None:
+    workspace._config.update(
+        {"plugins": {"flake8": {"builtins": ["runtime_one", "runtime_two"]}}}
+    )
+    doc = Document(
+        "", workspace, "print(runtime_one, runtime_two, undefined_control)\n"
+    )
+    diags = flake8_lint.pylsp_lint(workspace, doc)
+    assert [d["message"] for d in diags if d["code"] == "F821"] == [
+        "F821 undefined name 'undefined_control'"
+    ]
+
+
 def test_flake8_lint(workspace) -> None:
     name, doc = temp_document(DOC, workspace)
     try:
@@ -170,6 +183,7 @@ def get_flake8_cfg_settings(workspace, config_str):
 
 def test_flake8_multiline(workspace) -> None:
     config_str = r"""[flake8]
+builtins = runtime_one, runtime_two
 exclude =
     blah/,
     file_2.py
@@ -182,6 +196,7 @@ exclude =
 
     flake8_settings = get_flake8_cfg_settings(workspace, config_str)
 
+    assert flake8_settings["builtins"] == ["runtime_one", "runtime_two"]
     assert "exclude" in flake8_settings
     assert len(flake8_settings["exclude"]) == 2
 
@@ -198,6 +213,7 @@ exclude =
     assert call_args == [
         "flake8",
         "-",
+        "--builtins=runtime_one,runtime_two",
         "--exclude=blah/,file_2.py",
         "--stdin-display-name",
         init_file,
