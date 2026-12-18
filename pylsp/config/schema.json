@@ -24,6 +24,14 @@
       "default": true,
       "description": "Enable or disable the plugin (disabling required to use `yapf`)."
     },
+    "pylsp.plugins.flake8.builtins": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "description": "Additional names to treat as built-ins."
+    },
     "pylsp.plugins.flake8.config": {
       "type": [
         "string",

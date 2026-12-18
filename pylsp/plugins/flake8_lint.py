@@ -76,6 +76,7 @@ def pylsp_lint(workspace, document):
                     ignores.extend(errors.split(","))
 
         opts = {
+            "builtins": settings.get("builtins") or None,
             "config": settings.get("config"),
             "exclude": settings.get("exclude"),
             "extend-ignore": settings.get("extendIgnore"),
