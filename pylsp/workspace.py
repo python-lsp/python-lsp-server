@@ -338,6 +338,10 @@ class Workspace:
 
     def source_roots(self, document_path):
         """Return the source roots for the given document."""
+        # An empty root makes Jedi derive package names from absolute paths.
+        if not self._root_path:
+            return []
+
         files = (
             _utils.find_parents(
                 self._root_path, document_path, ["setup.py", "pyproject.toml"]
