@@ -102,7 +102,7 @@ Like all language servers, configuration can be passed from the client that talk
 - `pycodestyle`: discovered in `~/.config/pycodestyle`, `setup.cfg`, `tox.ini` and `pycodestyle.cfg`.
 - `flake8`: discovered in `.flake8`, `setup.cfg` and `tox.ini`
 
-The default configuration sources are `pycodestyle` and `pyflakes`. If you would like to use `flake8`, you will need to:
+By default, `pylsp.configurationSources` is `["pycodestyle"]`. The `pyflakes` plugin is enabled by default when installed, but it does not provide a configuration source. If you would like to use `flake8`, you will need to:
 
 1. Disable `pycodestyle`, `mccabe`, and `pyflakes`, by setting their corresponding `enabled` configurations, e.g. `pylsp.plugins.pycodestyle.enabled`, to `false`. This will prevent duplicate linting messages as flake8 includes these tools.
 1. Set `pylsp.plugins.flake8.enabled` to `true`.
