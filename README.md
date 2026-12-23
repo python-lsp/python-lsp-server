@@ -153,7 +153,7 @@ pip install 'python-lsp-server[websockets]'
 * Go to definition
 * Hover
 * Find References
-* Document Symbols
+* Document Symbols, with nested outlines for compatible clients when no other plugins provide symbols
 * Document Formatting
 * Code folding
 * Multiple workspaces

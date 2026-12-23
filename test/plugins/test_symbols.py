@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from pylsp import uris
+from pylsp import hookimpl, uris
 from pylsp.lsp import SymbolKind
 from pylsp.plugins.symbols import pylsp_document_symbols
 from pylsp.workspace import Document
@@ -130,3 +130,92 @@ def test_symbols_all_scopes_with_jedi_environment(workspace) -> None:
     doc.update_config(settings)
     symbols = pylsp_document_symbols(doc._config, doc)
     helper_check_symbols_all_scope(symbols)
+
+
+DOC_HIERARCHICAL = """class Foo:
+    def bar(self):
+        def bar():
+            c = 100
+        a = 100
+        song = "🎵"; title = 1
+    def other(self):
+        pass
+"""
+
+
+@pytest.mark.parametrize("hierarchical", [False, True])
+def test_negotiates_document_symbol_shape(pylsp, monkeypatch, hierarchical):
+    monkeypatch.setattr(
+        pylsp.config,
+        "_capabilities",
+        {
+            "textDocument": {
+                "documentSymbol": {"hierarchicalDocumentSymbolSupport": hierarchical}
+            }
+        },
+    )
+    pylsp.workspace.put_document(DOC_URI, DOC_HIERARCHICAL)
+    result = pylsp.m_text_document__document_symbol(textDocument={"uri": DOC_URI})
+    if not hierarchical:
+        assert all(
+            "location" in symbol and "selectionRange" not in symbol for symbol in result
+        )
+        assert sum(symbol["name"] == "bar" for symbol in result) == 2
+        return
+
+    assert [symbol["name"] for symbol in result] == ["Foo"]
+    foo = result[0]
+    assert [symbol["name"] for symbol in foo["children"]] == ["bar", "other"]
+    bar = foo["children"][0]
+    assert [symbol["name"] for symbol in bar["children"]] == [
+        "bar",
+        "a",
+        "song",
+        "title",
+    ]
+    assert [symbol["name"] for symbol in bar["children"][0]["children"]] == ["c"]
+    assert bar["kind"] == SymbolKind.Method
+    assert bar["range"]["start"] == {"line": 1, "character": 4}
+    assert bar["selectionRange"]["start"] == {"line": 1, "character": 8}
+    assert bar["children"][-1]["selectionRange"]["start"] == {
+        "line": 5,
+        "character": 21,
+    }
+    assert "location" not in foo and "containerName" not in foo
+
+
+def test_hierarchical_capability_with_legacy_symbol_plugin(pylsp, monkeypatch):
+    monkeypatch.setattr(
+        pylsp.config,
+        "_capabilities",
+        {
+            "textDocument": {
+                "documentSymbol": {"hierarchicalDocumentSymbolSupport": True}
+            }
+        },
+    )
+    pylsp.workspace.put_document(DOC_URI, DOC_HIERARCHICAL)
+    extra = {
+        "name": "plugin",
+        "kind": SymbolKind.Variable,
+        "location": {
+            "uri": DOC_URI,
+            "range": {
+                "start": {"line": 0, "character": 0},
+                "end": {"line": 0, "character": 1},
+            },
+        },
+    }
+
+    class ExtraSymbols:
+        @hookimpl
+        def pylsp_document_symbols(self, document):
+            return [extra]
+
+    pylsp.config.plugin_manager.register(ExtraSymbols(), "extra_symbols")
+    result = pylsp.m_text_document__document_symbol(textDocument={"uri": DOC_URI})
+    assert extra in result
+    assert any(symbol["name"] == "Foo" for symbol in result)
+    assert all(
+        "location" in symbol and "selectionRange" not in symbol for symbol in result
+    )

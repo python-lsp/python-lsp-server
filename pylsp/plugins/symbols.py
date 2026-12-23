@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from pylsp import hookimpl
-from pylsp.lsp import SymbolKind
+from pylsp.lsp import SymbolKind, _DocumentSymbolResult
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +18,12 @@ def pylsp_document_symbols(config, document):
     add_import_symbols = symbols_settings.get("include_import_symbols", True)
     definitions = document.jedi_names(all_scopes=all_scopes)
     symbols = []
+    hierarchical = (
+        config.capabilities.get("textDocument", {})
+        .get("documentSymbol", {})
+        .get("hierarchicalDocumentSymbolSupport", False)
+    )
+    definitions_for_outline = []
     exclude = set({})
     redefinitions = {}
     pattern_import = re.compile(
@@ -113,6 +119,8 @@ def pylsp_document_symbols(config, document):
                 "kind": _kind(d) if kind is None else _SYMBOL_KIND_MAP[kind],
             }
             symbols.append(symbol)
+            if hierarchical:
+                definitions_for_outline.append((d, symbol))
 
             if d.type == "class":
                 try:
@@ -127,7 +135,68 @@ def pylsp_document_symbols(config, document):
                     definitions = list(defined_names) + definitions
                 except Exception:
                     pass
+    if hierarchical:
+        return _DocumentSymbolResult(
+            symbols, _build_outline(definitions_for_outline, document.lines)
+        )
     return symbols
+
+
+def _build_outline(definitions, lines):
+    # A scope is identified by its source span, not by its name. Nested
+    # definitions can share the exact same name.
+    outline = []
+    scopes = []
+    for definition, symbol in sorted(
+        definitions, key=lambda item: item[0]._name.tree_name.start_pos
+    ):
+        location = symbol["location"]["range"]
+        node = definition._name.tree_name
+        extent = tuple(
+            (location[edge]["line"] + 1, location[edge]["character"])
+            for edge in ("start", "end")
+        )
+        # Error-recovery nodes can have imperfect enclosing spans. In that case
+        # the symbol's own name is still a useful, valid outline range.
+        selection = (node.start_pos, node.end_pos)
+        extent = (min(extent[0], selection[0]), max(extent[1], selection[1]))
+        while scopes and not (
+            scopes[-1][0] <= extent[0]
+            and extent[1] <= scopes[-1][1]
+            and (scopes[-1][0], scopes[-1][1]) != extent
+        ):
+            scopes.pop()
+
+        result = {
+            "name": symbol["name"],
+            "kind": symbol["kind"],
+            "range": _utf16_range(extent, lines),
+            "selectionRange": _utf16_range(selection, lines),
+        }
+        if scopes:
+            scopes[-1][2].setdefault("children", []).append(result)
+        else:
+            outline.append(result)
+        if definition.type in {"class", "function"}:
+            scopes.append((*extent, result))
+    return outline
+
+
+def _utf16_range(positions, lines):
+    positions_utf16 = []
+    for line, column in positions:
+        # Parso allows an end position immediately after the final newline.
+        source_line = lines[line - 1] if line <= len(lines) else ""
+        positions_utf16.append(
+            {
+                "line": line - 1,
+                "character": len(
+                    source_line[:column].encode("utf-16-le", "surrogatepass")
+                )
+                // 2,
+            }
+        )
+    return dict(zip(("start", "end"), positions_utf16))
 
 
 def _include_def(definition):

@@ -7,6 +7,14 @@ https://github.com/Microsoft/language-server-protocol/blob/master/protocol.md
 """
 
 
+class _DocumentSymbolResult(list):
+    """Legacy plugin result with an optional alternative LSP representation."""
+
+    def __init__(self, flat, hierarchical):
+        super().__init__(flat)
+        self.hierarchical = hierarchical
+
+
 class CompletionItemKind:
     Text = 1
     Method = 2
