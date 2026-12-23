@@ -431,7 +431,13 @@ class PythonLSPServer(MethodDispatcher):
         return self._hook("pylsp_type_definition", doc_uri, position=position)
 
     def document_symbols(self, doc_uri):
-        return flatten(self._hook("pylsp_document_symbols", doc_uri))
+        results = self._hook("pylsp_document_symbols", doc_uri)
+        nonempty = [result for result in results if result]
+        # The protocol does not allow mixing SymbolInformation and
+        # DocumentSymbol. Keep the legacy result for third-party symbol hooks.
+        if len(nonempty) == 1 and isinstance(nonempty[0], lsp._DocumentSymbolResult):
+            return nonempty[0].hierarchical
+        return flatten(results)
 
     def document_did_save(self, doc_uri):
         return self._hook("pylsp_document_did_save", doc_uri)
