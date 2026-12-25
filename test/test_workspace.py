@@ -430,3 +430,30 @@ def test_progress_with_exception(workspace, consumer) -> None:
         {"kind": "begin", "title": "some_title"},
         {"kind": "end"},
     ]
+
+
+@pytest.mark.parametrize("drive", ["C", "f"])
+def test_windows_drive_document_lookup(pylsp, monkeypatch, drive) -> None:
+    monkeypatch.setattr(uris, "IS_WIN", True)
+    workspace = pylsp.workspace
+    original = f"file:///{drive}:/Project/example.py"
+    alternate = f"file:///{drive.swapcase()}:/Project/example.py"
+    workspace.put_document(original, "saved")
+    document = workspace.get_document(original)
+    workspace.update_document(original, {"text": "unsaved"}, version=2)
+
+    assert workspace.get_maybe_document(alternate) is document
+    assert workspace.get_document(alternate).source == "unsaved"
+    assert document.uri == original
+    assert workspace.get_maybe_document(alternate.lower()) is None
+    workspace.rm_document(original)
+    assert workspace.get_maybe_document(alternate) is None
+
+
+@pytest.mark.parametrize(
+    ("windows", "prefix"), [(False, "file:///"), (True, "untitled:///")]
+)
+def test_distinct_document_uris(pylsp, monkeypatch, windows, prefix) -> None:
+    monkeypatch.setattr(uris, "IS_WIN", windows)
+    pylsp.workspace.put_document(prefix + "C:/example.py", "content")
+    assert pylsp.workspace.get_maybe_document(prefix + "c:/example.py") is None

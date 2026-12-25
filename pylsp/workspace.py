@@ -112,13 +112,22 @@ class Workspace:
 
         See https://github.com/Microsoft/language-server-protocol/issues/177
         """
-        return self._docs.get(doc_uri) or self._create_document(doc_uri)
+        return self.get_maybe_document(doc_uri) or self._create_document(doc_uri)
 
     def get_cell_document(self, doc_uri):
         return self._docs.get(doc_uri)
 
     def get_maybe_document(self, doc_uri):
-        return self._docs.get(doc_uri)
+        document = self._docs.get(doc_uri)
+        if document is None and uris.IS_WIN:
+            # A path round trip can change the drive case. Keep the client's
+            # original URI for edits and notifications.
+            match = re.match(r"file:///([a-zA-Z]):/", doc_uri)
+            if match:
+                start, end = match.span(1)
+                alternate = doc_uri[:start] + match[1].swapcase() + doc_uri[end:]
+                return self._docs.get(alternate)
+        return document
 
     def put_document(self, doc_uri, source, version=None) -> None:
         self._docs[doc_uri] = self._create_document(
