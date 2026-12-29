@@ -6,6 +6,12 @@ Requirements:
 2. set `pylsp.plugins.rope_autoimport.enabled` to `true`
 3. This enables both completions and code actions. You can switch them off by setting `pylsp.plugins.rope_autoimport.completions.enabled` and/or `pylsp.plugins.rope_autoimport.code_actions.enabled` to `false`
 
+## Suggestion limits
+
+Set `pylsp.plugins.rope_autoimport.completions.max_results` to limit completions per request (default 1000).
+For quick fixes, set `pylsp.plugins.rope_autoimport.code_actions.max_results` to limit suggestions per diagnostic (default 5).
+Each limit applies after ranking. Use a non-negative integer, with zero returning no suggestions for that feature.
+
 ## Startup
 
 Autoimport will generate an autoimport sqllite3 database in .ropefolder/autoimport.db on startup.  

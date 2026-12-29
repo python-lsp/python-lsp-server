@@ -86,13 +86,22 @@ def pylsp_settings() -> dict[str, dict[str, dict[str, Any]]]:
                 "memory": False,
                 "completions": {
                     "enabled": True,
+                    "max_results": MAX_RESULTS_COMPLETIONS,
                 },
                 "code_actions": {
                     "enabled": True,
+                    "max_results": MAX_RESULTS_CODE_ACTIONS,
                 },
             }
         }
     }
+
+
+def _result_limit(settings: dict, default: int) -> int:
+    limit = settings.get("max_results")
+    if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0:
+        return limit
+    return default
 
 
 def _should_insert(expr: tree.BaseNode, word_node: tree.Leaf) -> bool:
@@ -237,12 +246,10 @@ def pylsp_completions(
     ignored_names: Union[set[str], None],
 ):
     """Get autoimport suggestions."""
-    if (
-        not config.plugin_settings("rope_autoimport")
-        .get("completions", {})
-        .get("enabled", True)
-    ) or cache.is_blocked():
+    settings = config.plugin_settings("rope_autoimport").get("completions", {})
+    if not settings.get("enabled", True) or cache.is_blocked():
         return []
+    limit = _result_limit(settings, MAX_RESULTS_COMPLETIONS)
 
     line = document.lines[position["line"]]
     expr = parso.parse(line)
@@ -263,9 +270,7 @@ def pylsp_completions(
         ),
         key=lambda statement: statement["sortText"],
     )
-    if len(results) > MAX_RESULTS_COMPLETIONS:
-        results = results[:MAX_RESULTS_COMPLETIONS]
-    return results
+    return results[:limit]
 
 
 def _document(import_statement: str) -> str:
@@ -327,12 +332,10 @@ def pylsp_code_actions(
     -------
       List of dicts containing the code actions.
     """
-    if (
-        not config.plugin_settings("rope_autoimport")
-        .get("code_actions", {})
-        .get("enabled", True)
-    ) or cache.is_blocked():
+    settings = config.plugin_settings("rope_autoimport").get("code_actions", {})
+    if not settings.get("enabled", True) or cache.is_blocked():
         return []
+    limit = _result_limit(settings, MAX_RESULTS_CODE_ACTIONS)
 
     log.debug(f"textDocument/codeAction: {document} {range} {context}")
     code_actions = []
@@ -363,9 +366,7 @@ def pylsp_code_actions(
             key=lambda statement: statement["data"]["sortText"],
         )
 
-        if len(results) > MAX_RESULTS_CODE_ACTIONS:
-            results = results[:MAX_RESULTS_CODE_ACTIONS]
-        code_actions.extend(results)
+        code_actions.extend(results[:limit])
 
     return code_actions
 

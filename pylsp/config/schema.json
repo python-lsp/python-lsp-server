@@ -475,10 +475,22 @@
       "default": true,
       "description": "Enable or disable autoimport completions."
     },
+    "pylsp.plugins.rope_autoimport.completions.max_results": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 1000,
+      "description": "Maximum number of autoimport completions per request."
+    },
     "pylsp.plugins.rope_autoimport.code_actions.enabled": {
       "type": "boolean",
       "default": true,
       "description": "Enable or disable autoimport code actions (e.g. for quick fixes)."
+    },
+    "pylsp.plugins.rope_autoimport.code_actions.max_results": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 5,
+      "description": "Maximum number of autoimport code actions per diagnostic."
     },
     "pylsp.plugins.rope_autoimport.memory": {
       "type": "boolean",
