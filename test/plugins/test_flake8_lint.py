@@ -6,6 +6,8 @@ import tempfile
 from textwrap import dedent
 from unittest.mock import patch
 
+import pytest
+
 from pylsp import lsp, uris
 from pylsp.plugins import flake8_lint
 from pylsp.workspace import Document
@@ -28,6 +30,25 @@ def temp_document(doc_text, workspace):
     doc = Document(uris.from_fs_path(name), workspace)
 
     return name, doc
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "expected_line", "expected_character"),
+    [(2, 0, 1, 0), (1, 1, 0, 0), (2, 5, 1, 4), (0, 1, 0, 0)],
+)
+def test_flake8_positions(line, column, expected_line, expected_character) -> None:
+    source = "def myfun():\n    # erg\n    pass\n"
+    stdout = f"hu.py:{line}:{column}: ANN201 Missing return type annotation for public function"
+
+    (diagnostic,) = flake8_lint.parse_stdout(source, stdout)
+
+    assert diagnostic["range"] == {
+        "start": {"line": expected_line, "character": expected_character},
+        "end": {
+            "line": expected_line,
+            "character": len(source.splitlines(True)[expected_line]),
+        },
+    }
 
 
 def test_flake8_unsaved(workspace) -> None:
