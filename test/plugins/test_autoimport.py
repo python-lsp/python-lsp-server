@@ -1,5 +1,6 @@
 # Copyright 2022- Python Language Server Contributors.
 
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,7 @@ from pylsp.plugins.rope_autoimport import (
     cache,
     get_name_or_module,
     get_names,
+    pylsp_code_actions,
 )
 from pylsp.plugins.rope_autoimport import (
     pylsp_completions as pylsp_autoimport_completions,
@@ -253,6 +255,46 @@ def test_autoimport_code_actions_get_correct_module_name(
     module_name = get_name_or_module(doc, diagnostic)
     autoimport_workspace.rm_document(DOC_URI)
     assert module_name == "os"
+
+
+@pytest.mark.parametrize(
+    ("settings", "completion_count", "action_count"),
+    [
+        ({}, 7, 5),
+        ({"completions": {"max_results": 2}, "code_actions": {"max_results": 6}}, 2, 6),
+        ({"completions": {"max_results": 0}, "code_actions": {"max_results": 0}}, 0, 0),
+        (
+            {"completions": {"max_results": -1}, "code_actions": {"max_results": None}},
+            7,
+            5,
+        ),
+    ],
+)
+def test_autoimport_result_limits(settings, completion_count, action_count):
+    config = Mock()
+    config.plugin_settings.return_value = settings
+    workspace = Mock()
+    autoimport = workspace._rope_autoimport.return_value
+    autoimport.find_insertion_line.return_value = 1
+    autoimport.search_full.return_value = [
+        SimpleNamespace(
+            name="foo", source=i, import_statement=f"from mod{i} import foo", itemkind=1
+        )
+        for i in reversed(range(7))
+    ]
+    document = Mock(lines=["foo"])
+    completions = pylsp_autoimport_completions(
+        config, workspace, document, position(0, 3), {"bar"}
+    )
+    assert [item["detail"] for item in completions] == [
+        f"# Auto-Import\nfrom mod{i} import foo" for i in range(completion_count)
+    ]
+    context = make_context("foo", 0, 0, 3)
+    context["diagnostics"] *= 2
+    actions = pylsp_code_actions(config, workspace, document, {}, context)
+    assert [item["title"] for item in actions] == [
+        f"from mod{i} import foo" for i in range(action_count)
+    ] * 2
 
 
 def make_context(module_name, line, character_start, character_end):
